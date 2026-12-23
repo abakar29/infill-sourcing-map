@@ -1,0 +1,5 @@
+export const usd = (n: number) => (n < 0 ? '-' : '') + (Math.abs(n) >= 1e6 ? `$${(Math.abs(n) / 1e6).toFixed(1)}M` : `$${Math.round(Math.abs(n) / 1e3)}K`)
+export const pct = (n: number | null, d = 1) => (n === null ? 'n/a' : `${(n * 100).toFixed(d)}%`)
+export const num = (n: number) => Math.round(n).toLocaleString('en-US')
+export const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+export const tone = (s: number) => (s >= 70 ? '#34d399' : s >= 55 ? '#fbbf24' : '#94a3b8')
