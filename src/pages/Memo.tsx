@@ -5,7 +5,7 @@ import { YEAR } from '../lib/score'
 
 export function Memo({ p, i }: { p: Scored; i: Inputs }) {
   const d = underwrite(p, i), v = verdict(d)
-  const stress = underwrite(p, { ...i, exitCap: i.exitCap + 0.005, marketRent: i.marketRent * 0.9 })
+  const stress = underwrite(p, { ...i, exitCap: i.exitCap + 0.005 }, 0.9)
   const work = UPGRADES.filter((u) => i.upgrades[u.id]).map((u) => u.label.toLowerCase())
   const risks = [
     'Seller interest and asking price are unknown: this is a public-records lead, not a listing.',
@@ -21,7 +21,7 @@ export function Memo({ p, i }: { p: Scored; i: Inputs }) {
         <header><div><small>INVESTMENT COMMITTEE DRAFT · SCREENING ONLY</small><h1>{title(p.addr)}, {title(p.town)}</h1>
           <p>{num(p.sf)} SF industrial · built {p.yearBuilt ?? 'n/a'} · {p.acres ?? '?'} acres</p></div>
           <div className="score"><b>{p.s.total}</b>/100</div></header>
-        <p className="rec"><b>Recommendation: {v.label}.</b> Acquire at about {usd(d.price)} (${i.pricePsf}/SF), invest {usd(d.work)} in {work.join(', ') || 'no upgrades'}, and re-lease at ${i.marketRent.toFixed(2)}/SF NNN. Projected levered IRR {pct(d.leveredIrr)}, {d.multiple.toFixed(2)}x multiple over 5 years.</p>
+        <p className="rec"><b>Recommendation: {v.label}.</b> Acquire at about {usd(d.price)} (${i.pricePsf}/SF), invest {usd(d.work)} in {work.join(', ') || 'no upgrades'}, and re-lease at ${d.newRent.toFixed(2)}/SF NNN. Projected levered IRR {pct(d.leveredIrr)}, {d.multiple.toFixed(2)}x multiple over 5 years.</p>
         <h2>Why this lead</h2>
         <ul><li>{p.s.reasons.location}</li><li>{p.s.reasons.building}</li><li>{p.s.reasons.lead}</li></ul>
         <h2>Returns</h2>

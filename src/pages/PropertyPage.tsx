@@ -5,7 +5,7 @@ import { defaultsFor, SOURCES, UPGRADES, underwrite, verdict, type Inputs } from
 import { num, pct, title, tone, usd } from '../lib/format'
 
 const FIELDS: [keyof Omit<Inputs, 'upgrades'>, string, 'pct' | 'usd' | 'n', number][] = [
-  ['pricePsf', 'Purchase price per SF', 'usd', 5], ['inPlaceRent', 'Rent today, per SF', 'usd', 0.5], ['marketRent', 'Rent after upgrade, per SF', 'usd', 0.5],
+  ['pricePsf', 'Purchase price per SF', 'usd', 5], ['inPlaceRent', 'Rent today, per SF', 'usd', 0.5], ['marketRent', 'Market rent before upgrades', 'usd', 0.5],
   ['rentGrowth', 'Yearly rent growth', 'pct', 0.5], ['vacancy', 'Vacancy (years 2-5)', 'pct', 1], ['downtimeMonths', 'Empty months in year 1', 'n', 1],
   ['freeMonths', 'Free rent months', 'n', 1], ['exitCap', 'Exit cap rate', 'pct', 0.25], ['ltv', 'Loan share of price', 'pct', 5], ['rate', 'Loan interest rate', 'pct', 0.25],
 ]
@@ -61,10 +61,10 @@ export default function PropertyPage({ p, i, onChange }: { p: Scored; i: Inputs;
             {UPGRADES.map((u) => {
               const on = !!i.upgrades[u.id]
               return <button key={u.id} aria-pressed={on} onClick={() => onChange({ ...i, upgrades: { ...i.upgrades, [u.id]: !on } })}>
-                <b>{u.label}</b><span>{usd(u.psf * p.sf + u.flat)}</span></button>
+                <b>{u.label}</b><span>{usd(u.psf * p.sf + u.flat)} cost · +${(u.rentPsf + u.rentFlat / p.sf).toFixed(2)}/SF rent</span></button>
             })}
           </div>
-          <p className="muted small">Upgrade costs are estimates. Toggles change cost only; set the rent they earn below.</p>
+          <p className="muted small">New rent: <b>${d.newRent.toFixed(2)}/SF</b>. Upgrade costs and rent increases are estimates.</p>
           <div className="fields">
             {FIELDS.map(([k, label, kind, step]) => (
               <label key={k}><span>{label}</span>
@@ -89,7 +89,7 @@ export default function PropertyPage({ p, i, onChange }: { p: Scored; i: Inputs;
             <table className="grid">
               <thead><tr><th>Exit cap \ Rent</th>{rents.map((r) => <th key={r}>{r > 0 ? '+' : ''}{r * 100}%</th>)}</tr></thead>
               <tbody>{caps.map((c) => <tr key={c}><th>{pct(i.exitCap + c, 2)}</th>{rents.map((r) => {
-                const x = underwrite(p, { ...i, exitCap: i.exitCap + c, marketRent: i.marketRent * (1 + r) })
+                const x = underwrite(p, { ...i, exitCap: i.exitCap + c }, 1 + r)
                 return <td key={r} className={verdict(x).tone}>{pct(x.leveredIrr)}</td>
               })}</tr>)}</tbody>
             </table>

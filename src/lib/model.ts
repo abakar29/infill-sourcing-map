@@ -14,16 +14,16 @@ export interface Inputs {
 }
 
 export const UPGRADES = [
-  { id: 'refresh', label: 'LED, paint and office refresh', psf: 7, flat: 0 },
-  { id: 'docks', label: 'Add 4 dock doors', psf: 0, flat: 180000 },
-  { id: 'power', label: 'Power upgrade', psf: 0, flat: 250000 },
-  { id: 'paving', label: 'Paving and truck parking', psf: 3, flat: 0 },
-  { id: 'roof', label: 'New roof', psf: 12, flat: 0 },
+  { id: 'refresh', label: 'LED, paint and office refresh', psf: 7, flat: 0, rentPsf: 1, rentFlat: 0 },
+  { id: 'docks', label: 'Add 4 dock doors', psf: 0, flat: 180000, rentPsf: 0, rentFlat: 24000 },
+  { id: 'power', label: 'Power upgrade', psf: 0, flat: 250000, rentPsf: 0, rentFlat: 30000 },
+  { id: 'paving', label: 'Paving and truck parking', psf: 3, flat: 0, rentPsf: 0.4, rentFlat: 0 },
+  { id: 'roof', label: 'New roof', psf: 12, flat: 0, rentPsf: 0.6, rentFlat: 0 },
 ]
 
 /** Shared starting assumptions (all estimates); All editable in the app. */
 export const DEFAULTS: Inputs = {
-  pricePsf: 170, closingPct: 0.02, inPlaceRent: 12, marketRent: 16.5, rentGrowth: 0.03,
+  pricePsf: 170, closingPct: 0.02, inPlaceRent: 12, marketRent: 15, rentGrowth: 0.03,
   vacancy: 0.07, downtimeMonths: 6, freeMonths: 2, commissionPct: 0.05,
   opexPsf: 4, reservesPsf: 0.2, exitCap: 0.0675, saleCostPct: 0.02, ltv: 0.6, rate: 0.0625,
   upgrades: { refresh: true, docks: true, power: false, paving: true, roof: false },
@@ -32,13 +32,16 @@ export const DEFAULTS: Inputs = {
 /** Starting assumptions for one property, from its real assessed value and age. Still estimates. */
 export function defaultsFor(p: Pick<Property, 'sf' | 'assessed' | 'yearBuilt'>): Inputs {
   const y = p.yearBuilt || 1970
-  const marketRent = y < 1970 ? 13 : y < 1990 ? 14.5 : y < 2005 ? 16 : 18
+  const marketRent = y < 1970 ? 11.5 : y < 1990 ? 13 : y < 2005 ? 14.5 : 16.5
   // Offer estimate: 50% above assessed value per SF, kept between $160 and $250.
   const pricePsf = Math.round(Math.min(250, Math.max(160, (p.assessed / p.sf) * 1.5)))
-  return { ...DEFAULTS, pricePsf, marketRent, inPlaceRent: Math.round(marketRent * 0.75 * 2) / 2 }
+  return { ...DEFAULTS, pricePsf, marketRent, inPlaceRent: Math.round((marketRent + 1.5) * 0.75 * 2) / 2 }
 }
 
 export const capex = (sf: number, on: Record<string, boolean>) => UPGRADES.reduce((s, u) => s + (on[u.id] ? u.psf * sf + u.flat : 0), 0)
+
+/** Extra yearly rent per SF that the chosen upgrades are assumed to earn (estimates). */
+export const rentLift = (sf: number, on: Record<string, boolean>) => UPGRADES.reduce((s, u) => s + (on[u.id] ? u.rentPsf + u.rentFlat / sf : 0), 0)
 
 export function npv(rate: number, flows: number[]) { return flows.reduce((s, f, t) => s + f / (1 + rate) ** t, 0) }
 
@@ -54,12 +57,13 @@ export function irr(flows: number[]): number | null {
   return (lo + hi) / 2
 }
 
-export function underwrite(p: Pick<Property, 'sf'>, i: Inputs) {
+export function underwrite(p: Pick<Property, 'sf'>, i: Inputs, rentShock = 1) {
   const sf = p.sf
   const price = sf * i.pricePsf
   const work = capex(sf, i.upgrades)
   const totalCost = price * (1 + i.closingPct) + work
-  const rent = (y: number) => i.marketRent * (1 + i.rentGrowth) ** (y - 1)
+  const newRent = (i.marketRent + rentLift(sf, i.upgrades)) * rentShock
+  const rent = (y: number) => newRent * (1 + i.rentGrowth) ** (y - 1)
   // Year 1: upgrade and re-lease (downtime + free rent). Years 2-6: stabilized. Year 6 only sets the sale price.
   const noi = [1, 2, 3, 4, 5, 6].map((y) => {
     if (y === 1) {
@@ -78,7 +82,7 @@ export function underwrite(p: Pick<Property, 'sf'>, i: Inputs) {
   const multiple = levered.slice(1).reduce((s, f) => s + f, 0) / -levered[0]
   const equity = -levered[0]
   return {
-    price, work, totalCost, loan, equity, commissions, noi: noi.slice(0, 5), exitValue, unlevered, levered,
+    price, work, newRent, totalCost, loan, equity, commissions, noi: noi.slice(0, 5), exitValue, unlevered, levered,
     goingInCap: (sf * i.inPlaceRent - sf * i.reservesPsf) / price,
     yieldOnCost: noi[1] / totalCost,
     unleveredIrr: irr(unlevered), leveredIrr: irr(levered), multiple,

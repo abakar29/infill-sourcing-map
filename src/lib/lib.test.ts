@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { miles, inRing } from './geo'
 import { ownerType, outOfState } from './owner'
 import { score, scale, sizeFit, leadFlags, coverage } from './score'
-import { irr, npv, capex, underwrite, verdict, defaultsFor, DEFAULTS } from './model'
+import { irr, npv, capex, rentLift, underwrite, verdict, defaultsFor, DEFAULTS } from './model'
 import type { Property } from './types'
 
 const P: Property = {
@@ -50,12 +50,19 @@ describe('model', () => {
   it('defaults follow assessed value and age', () => {
     expect(defaultsFor({ sf: 100000, assessed: 1.2e7, yearBuilt: 1960 }).pricePsf).toBe(180)
     expect(defaultsFor({ sf: 100000, assessed: 1e6, yearBuilt: 1960 }).pricePsf).toBe(160)
-    expect(defaultsFor({ sf: 100000, assessed: 5e7, yearBuilt: 2010 })).toMatchObject({ pricePsf: 250, marketRent: 18, inPlaceRent: 13.5 })
+    expect(defaultsFor({ sf: 100000, assessed: 5e7, yearBuilt: 2010 })).toMatchObject({ pricePsf: 250, marketRent: 16.5, inPlaceRent: 13.5 })
   })
   it('irr: -100 then 110 is 10%', () => expect(irr([-100, 110])).toBeCloseTo(0.1, 6))
   it('npv at the irr is zero', () => { const f = [-1000, 80, 80, 80, 1200]; expect(npv(irr(f)!, f)).toBeCloseTo(0, 4) })
   it('irr is null when there is no payback', () => expect(irr([-100, -5])).toBeNull())
   it('capex = per-SF items plus flat items', () => expect(capex(1000, { refresh: true, docks: true })).toBe(7000 + 180000))
+
+  it('upgrades raise rent: $1/SF refresh + $24k docks over 24,000 SF = $2/SF', () => expect(rentLift(24000, { refresh: true, docks: true })).toBeCloseTo(2))
+  it('turning an upgrade on raises the new rent and sale value', () => {
+    const off = underwrite(P, { ...DEFAULTS, upgrades: {} }), on = underwrite(P, { ...DEFAULTS, upgrades: { refresh: true } })
+    expect(on.newRent - off.newRent).toBeCloseTo(1)
+    expect(on.exitValue).toBeGreaterThan(off.exitValue)
+  })
 
   // Hand check: 100,000 SF, flat rent $10, no extras.
   const i = { ...DEFAULTS, pricePsf: 100, closingPct: 0, marketRent: 10, inPlaceRent: 10, rentGrowth: 0, vacancy: 0, downtimeMonths: 0, freeMonths: 0,
